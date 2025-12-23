@@ -12,22 +12,18 @@ import java.util.Map;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(TodoNotFoundException.class)
-    public ResponseEntity<String> handleTodoNotFound(TodoNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
-    }
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationErrors(
-        MethodArgumentNotValidException ex) {
-
+        MethodArgumentNotValidException ex
+    ) {
         Map<String, String> errors = new HashMap<>();
-
         ex.getBindingResult().getFieldErrors()
-            .forEach(error ->
-                errors.put(error.getField(), error.getDefaultMessage())
-            );
-
+            .forEach(error -> errors.put(error.getField(), error.getDefaultMessage()));
         return ResponseEntity.badRequest().body(errors);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleIllegalArgument(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
     }
 }
