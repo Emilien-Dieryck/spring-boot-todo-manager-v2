@@ -2,66 +2,69 @@ package com.example.todomanager.service;
 
 import com.example.todomanager.dto.CreateTodoRequest;
 import com.example.todomanager.dto.TodoResponse;
-import com.example.todomanager.exception.TodoNotFoundException;
 import com.example.todomanager.model.Todo;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 @Service
 public class TodoService {
 
-    private final Map<Long, Todo> todos = new HashMap<>();
-    private final AtomicLong idGenerator = new AtomicLong();
+    private final List<Todo> repository = new ArrayList<>();
+    private final AtomicLong idGenerator = new AtomicLong(1);
 
     public TodoResponse create(CreateTodoRequest request) {
-        Long id = idGenerator.incrementAndGet();
+        // Vérification explicite côté service
+        if (request.getTitle() == null || request.getTitle().isBlank()) {
+            throw new IllegalArgumentException("Title must not be blank");
+        }
 
         Todo todo = new Todo(
-            id,
+            idGenerator.getAndIncrement(),
             request.getTitle(),
             false,
             LocalDateTime.now()
         );
-
-        todos.put(id, todo);
-        return toResponse(todo);
+        repository.add(todo);
+        return toDto(todo);
     }
 
     public List<TodoResponse> findAll() {
-        return todos.values().stream()
-            .map(this::toResponse)
-            .toList();
+        return repository.stream()
+            .map(this::toDto)
+            .collect(Collectors.toList());
     }
 
     public TodoResponse findById(Long id) {
-        Todo todo = getTodoOrThrow(id);
-        return toResponse(todo);
+        Todo todo = repository.stream()
+            .filter(t -> t.getId().equals(id))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Todo not found with id: " + id));
+        return toDto(todo);
     }
 
     public TodoResponse complete(Long id) {
-        Todo todo = getTodoOrThrow(id);
+        Todo todo = repository.stream()
+            .filter(t -> t.getId().equals(id))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Todo not found with id: " + id));
         todo.setCompleted(true);
-        return toResponse(todo);
+        return toDto(todo);
     }
 
     public void delete(Long id) {
-        if (todos.remove(id) == null) {
-            throw new TodoNotFoundException(id);
-        }
+        Todo todo = repository.stream()
+            .filter(t -> t.getId().equals(id))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Todo not found with id: " + id));
+        repository.remove(todo);
     }
 
-    private Todo getTodoOrThrow(Long id) {
-        Todo todo = todos.get(id);
-        if (todo == null) {
-            throw new TodoNotFoundException(id);
-        }
-        return todo;
-    }
-
-    private TodoResponse toResponse(Todo todo) {
+    private TodoResponse toDto(Todo todo) {
         return new TodoResponse(
             todo.getId(),
             todo.getTitle(),
